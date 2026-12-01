@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoCal — ปฏิทินร่วม & จัดการกิจกรรมกลุ่ม</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Prompt', sans-serif; background-color: #f8fafc; }
+    .fc-event { cursor: pointer; border-radius: 6px; padding: 2px 4px; font-size: 0.8rem; border: none; }
+    .fc-toolbar-title { font-size: 1.15rem !important; font-weight: 600; }
+    .fc-button { background-color: #1e293b !important; border: none !important; text-transform: capitalize !important; }
+    .fc-button-active { background-color: #3b82f6 !important; }
+  </style>
+</head>
+<body class="text-slate-800">
+
+  <!-- LOADING BAR -->
+  <div id="syncIndicator" class="hidden fixed top-0 left-0 right-0 h-1 bg-blue-500 animate-pulse z-50"></div>
+
+  <!-- AUTH / SETUP SCREEN -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white max-w-md w-full rounded-2xl shadow-lg p-6 border border-slate-100">
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-blue-600 text-white text-xl font-bold mb-2">📅</div>
+        <h1 class="text-2xl font-bold text-slate-900">CoCal Shared Calendar</h1>
+        <p class="text-sm text-slate-500">วางแผนร่วมกัน แยกกิจกรรมส่วนตัวได้ในที่เดียว</p>
+      </div>
+
+      <!-- API URL Config -->
+      <div class="mb-4 p-3 bg-slate-50 rounded-xl border border-slate-200">
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Google Apps Script Web App URL</label>
+        <input id="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+          class="w-full text-xs px-3 py-2 border rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+      </div>
+
+      <!-- Tabs -->
+      <div class="flex border-b mb-4 text-sm font-medium">
+        <button id="tabLogin" onclick="switchAuthTab('login')" class="flex-1 py-2 border-b-2 border-blue-600 text-blue-600">เข้าสู่ระบบ</button>
+        <button id="tabRegister" onclick="switchAuthTab('register')" class="flex-1 py-2 text-slate-400">สมัครสมาชิกใหม่</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="loginForm" onsubmit="handleAuth(event, 'LOGIN')" class="space-y-3">
+        <div>
+          <label class="text-xs font-medium text-slate-600">อีเมล</label>
+          <input id="loginEmail" type="email" required value="alex@example.com" class="w-full px-3 py-2 border rounded-lg text-sm">
+        </div>
+        <div>
+          <label class="text-xs font-medium text-slate-600">รหัส PIN (4 หลัก)</label>
+          <input id="loginPin" type="password" required value="1234" class="w-full px-3 py-2 border rounded-lg text-sm">
+        </div>
+        <p class="text-[11px] text-slate-400">ทดสอบ: alex@example.com (PIN: 1234) หรือ beam@example.com (PIN: 5678)</p>
+        <button type="submit" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium text-sm transition">เข้าสู่ปฏิทิน</button>
+      </form>
+
+      <!-- Register Form -->
+      <form id="registerForm" onsubmit="handleAuth(event, 'REGISTER')" class="hidden space-y-3">
+        <div>
+          <label class="text-xs font-medium text-slate-600">ชื่อที่แสดงในปฏิทิน</label>
+          <input id="regName" type="text" required placeholder="เช่น มินท์" class="w-full px-3 py-2 border rounded-lg text-sm">
+        </div>
+        <div>
+          <label class="text-xs font-medium text-slate-600">อีเมล</label>
+          <input id="regEmail" type="email" required placeholder="mint@example.com" class="w-full px-3 py-2 border rounded-lg text-sm">
+        </div>
+        <div class="flex gap-2">
+          <div class="flex-1">
+            <label class="text-xs font-medium text-slate-600">ตั้งรหัส PIN</label>
+            <input id="regPin" type="password" required maxlength="6" placeholder="1234" class="w-full px-3 py-2 border rounded-lg text-sm">
+          </div>
+          <div>
+            <label class="text-xs font-medium text-slate-600">สีประจำตัว</label>
+            <input id="regColor" type="color" value="#10B981" class="w-16 h-9 p-1 border rounded-lg cursor-pointer">
+          </div>
+        </div>
+        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-medium text-sm transition">สร้างบัญชี</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MAIN APP SCREEN -->
+  <div id="appScreen" class="hidden min-h-screen flex flex-col">
+    <!-- Top Navbar -->
+    <header class="bg-white border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <span class="font-bold text-lg text-slate-900">📅 CoCal</span>
+        <select id="groupSelector" onchange="changeGroup(this.value)" class="bg-slate-100 border-0 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 focus:ring-2 focus:ring-blue-500"></select>
+        <button onclick="openGroupModal()" class="text-xs bg-slate-800 text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-700">+ สร้าง/เข้ากลุ่ม</button>
+        <span id="inviteBadge" class="hidden md:inline-block text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md font-mono"></span>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <button onclick="openEventModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-3.5 py-1.5 rounded-lg shadow-sm">+ เพิ่มกิจกรรม</button>
+        <div id="userBadge" class="flex items-center gap-2 text-sm font-medium"></div>
+        <button onclick="logout()" class="text-xs text-slate-400 hover:text-red-500">ออก</button>
+      </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <div class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-4 gap-5">
+      
+      <!-- LEFT SIDEBAR: LAYERS, FREE TIME & POLLS -->
+      <aside class="space-y-4">
+        <!-- Layer Control -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">เลเยอร์สมาชิก (เปิด/ปิดการแสดงผล)</h2>
+          <div id="memberLayers" class="space-y-2"></div>
+          <hr class="my-3">
+          <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+            <input type="checkbox" id="hideSubEventsToggle" onchange="renderCalendarEvents()" class="rounded text-blue-600">
+            <span>แสดงเฉพาะกิจกรรมหลัก (ซ่อนกิจกรรมย่อย)</span>
+          </label>
+        </div>
+
+        <!-- Smart Availability Finder -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">🔍 หาเวลาว่างตรงกัน</h2>
+          <input type="date" id="freeTimeDate" onchange="calculateFreeSlots()" class="w-full text-xs border rounded-lg px-2.5 py-1.5 mb-2">
+          <div id="freeSlotsResult" class="text-xs text-slate-600 space-y-1">เลือกวันที่เพื่อคำนวณเวลาว่างของทุกคนที่เปิดเลเยอร์อยู่</div>
+        </div>
+
+        <!-- Polls -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">📊 โหวตวันนัดหมาย</h2>
+            <button onclick="openPollModal()" class="text-xs text-blue-600 hover:underline">+ สร้างโพล</button>
+          </div>
+          <div id="pollsContainer" class="space-y-3 text-xs"></div>
+        </div>
+      </aside>
+
+      <!-- RIGHT MAIN CALENDAR -->
+      <main class="lg:col-span-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+        <div id="calendar"></div>
+      </main>
+    </div>
+  </div>
+
+  <!-- EVENT MODAL (CREATE / EDIT / SUB-EVENT / TASKS / EXPENSES) -->
+  <div id="eventModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white max-w-lg w-full rounded-2xl shadow-xl p-6 my-8">
+      <div class="flex justify-between items-center mb-4">
+        <h3 id="modalTitle" class="text-lg font-bold text-slate-900">รายละเอียดกิจกรรม</h3>
+        <button onclick="closeModal('eventModal')" class="text-slate-400 hover:text-slate-600 text-xl">&times;</button>
+      </div>
+
+      <form id="eventForm" onsubmit="handleSaveEvent(event)" class="space-y-3 text-sm">
+        <input type="hidden" id="evId">
+        
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อกิจกรรม</label>
+          <input id="evTitle" type="text" required placeholder="เช่น ทริปเชียงใหม่ หรือ แยกไปคาเฟ่" class="w-full px-3 py-2 border rounded-lg">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">เริ่ม</label>
+            <input id="evStart" type="datetime-local" required class="w-full px-2.5 py-2 border rounded-lg text-xs">
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">สิ้นสุด</label>
+            <input id="evEnd" type="datetime-local" required class="w-full px-2.5 py-2 border rounded-lg text-xs">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">สังกัดกิจกรรมหลัก (ถ้าแยกทำ)</label>
+            <select id="evParent" class="w-full px-2.5 py-2 border rounded-lg text-xs bg-white">
+              <option value="">-- เป็นกิจกรรมหลัก --</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">ความเป็นส่วนตัว</label>
+            <select id="evVisibility" class="w-full px-2.5 py-2 border rounded-lg text-xs bg-white">
+              <option value="PUBLIC">🌐 สาธารณะในกลุ่ม (เห็นทุกคน)</option>
+              <option value="BUSY_ONLY">🔒 แสดงแค่ "ไม่ว่าง" (ซ่อนชื่อ)</option>
+              <option value="PRIVATE">👤 ส่วนตัว (เห็นคนเดียว)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Sub-section: Tasks & RSVP -->
+        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-slate-700">✅ แบ่งหน้าที่ & การเข้าร่วม</span>
+            <button type="button" onclick="addTaskRow()" class="text-xs text-blue-600 hover:underline">+ เพิ่มหน้าที่</button>
+          </div>
+          <div id="tasksList" class="space-y-1.5"></div>
+        </div>
+
+        <!-- Sub-section: Expense Splitting -->
+        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex justify-between items-center">
+            <span class="text-xs font-bold text-slate-700">💸 บันทึกและหารค่าใช้จ่าย</span>
+            <button type="button" onclick="addExpenseRow()" class="text-xs text-emerald-600 hover:underline">+ เพิ่มรายการ</button>
+          </div>
+          <div id="expensesList" class="space-y-1.5"></div>
+          <div id="expenseSummary" class="text-[11px] text-slate-500 pt-1 border-t"></div>
+        </div>
+
+        <div class="flex justify-between items-center pt-3">
+          <div class="flex gap-2">
+            <button type="button" id="btnDeleteEv" onclick="handleDeleteEvent()" class="hidden px-3 py-2 text-xs text-red-600 hover:bg-red-50 rounded-lg">ลบกิจกรรม</button>
+            <button type="button" id="btnAddSubEv" onclick="createSubEventFromCurrent()" class="hidden px-3 py-2 text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg">+ สร้างกิจกรรมย่อยข้างใน</button>
+          </div>
+          <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- GROUP MODAL -->
+  <div id="groupModal" class="hidden fixed inset-0 bg-slate-900/50 z-40 flex items-center justify-center p-4">
+    <div class="bg-white max-w-sm w-full rounded-2xl p-6 space-y-4">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold">จัดการกลุ่มปฏิทิน</h3>
+        <button onclick="closeModal('groupModal')" class="text-slate-400 text-xl">&times;</button>
+      </div>
+      <div class="space-y-2">
+        <label class="text-xs font-medium text-slate-600">เข้าร่วมกลุ่มด้วยรหัสเชิญ (Invite Code)</label>
+        <div class="flex gap-2">
+          <input id="joinCodeInput" type="text" placeholder="เช่น JP2026" class="flex-1 px-3 py-2 border rounded-lg text-sm uppercase">
+          <button onclick="submitJoinGroup()" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm">เข้าร่วม</button>
+        </div>
+      </div>
+      <hr>
+      <div class="space-y-2">
+        <label class="text-xs font-medium text-slate-600">หรือสร้างปฏิทินกลุ่มใหม่</label>
+        <div class="flex gap-2">
+          <input id="newGroupNameInput" type="text" placeholder="ชื่อกลุ่มใหม่" class="flex-1 px-3 py-2 border rounded-lg text-sm">
+          <button onclick="submitCreateGroup()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm">สร้าง</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- POLL MODAL -->
+  <div id="pollModal" class="hidden fixed inset-0 bg-slate-900/50 z-40 flex items-center justify-center p-4">
+    <div class="bg-white max-w-sm w-full rounded-2xl p-6 space-y-3">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold">สร้างโพลนัดหมาย</h3>
+        <button onclick="closeModal('pollModal')" class="text-slate-400 text-xl">&times;</button>
+      </div>
+      <input id="pollTitleInput" type="text" placeholder="หัวข้อ เช่น นัดกินชาบู" class="w-full px-3 py-2 border rounded-lg text-sm">
+      <input id="pollSlot1" type="datetime-local" class="w-full px-3 py-2 border rounded-lg text-xs">
+      <input id="pollSlot2" type="datetime-local" class="w-full px-3 py-2 border rounded-lg text-xs">
+      <button onclick="submitCreatePoll()" class="w-full py-2 bg-blue-600 text-white rounded-xl text-sm font-medium">เปิดโหวต</button>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // CONFIGURATION & STATE
+    // ==========================================
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwCZy555ivwmPJYIP51vXHUOxKFiP7hPIldIE14LBejU3FO-lUQh1f2DRRbsaPL74tlfw/exec';
+
+    let state = {
+      apiUrl: localStorage.getItem('cocal_api_url') || (DEFAULT_GAS_URL.startsWith('http') ? DEFAULT_GAS_URL : ''),
+      user: JSON.parse(localStorage.getItem('cocal_user') || 'null'),
+      groups: JSON.parse(localStorage.getItem('cocal_groups') || '[]'),
+      activeGroupId: localStorage.getItem('cocal_active_group') || '',
+      members: [],
+      events: [],
+      polls: [],
+      visibleMemberIds: new Set()
+    };
+
+    let calendarInstance = null;
+
+    // ==========================================
+    // API HELPER (AVOID CORS PREFLIGHT)
+    // ==========================================
+    async function callApi(action, payload = {}) {
+      if (!state.apiUrl) throw new Error('กรุณาระบุ Google Apps Script Web App URL ก่อน');
+      document.getElementById('syncIndicator').classList.remove('hidden');
+      try {
+        const res = await fetch(state.apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action, ...payload })
+        });
+        const json = await res.json();
+        if (json.status !== 'success') throw new Error(json.message || 'API Error');
+        return json.data;
+      } finally {
+        document.getElementById('syncIndicator').classList.add('hidden');
+      }
+    }
+
+    // ==========================================
+    // INIT & AUTH
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('apiUrlInput').value = state.apiUrl;
+      document.getElementById('freeTimeDate').valueAsDate = new Date();
+      if (state.user && state.apiUrl) {
+        initAppScreen();
+      }
+    });
+
+    function switchAuthTab(tab) {
+      const isLogin = tab === 'login';
+      document.getElementById('loginForm').classList.toggle('hidden', !isLogin);
+      document.getElementById('registerForm').classList.toggle('hidden', isLogin);
+      document.getElementById('tabLogin').className = isLogin ? 'flex-1 py-2 border-b-2 border-blue-600 text-blue-600' : 'flex-1 py-2 text-slate-400';
+      document.getElementById('tabRegister').className = !isLogin ? 'flex-1 py-2 border-b-2 border-blue-600 text-blue-600' : 'flex-1 py-2 text-slate-400';
+    }
+
+    async function handleAuth(e, type) {
+      e.preventDefault();
+      const url = document.getElementById('apiUrlInput').value.trim();
+      if (!url) return alert('กรุณาวาง Web App URL ของ Google Apps Script');
+      state.apiUrl = url;
+      localStorage.setItem('cocal_api_url', url);
+
+      try {
+        const payload = type === 'LOGIN'
+          ? { email: document.getElementById('loginEmail').value, pin: document.getElementById('loginPin').value }
+          : {
+              name: document.getElementById('regName').value,
+              email: document.getElementById('regEmail').value,
+              pin: document.getElementById('regPin').value,
+              color_hex: document.getElementById('regColor').value
+            };
+        const data = await callApi(type, payload);
+        state.user = data.user;
+        state.groups = data.groups;
+        state.activeGroupId = data.groups[0]?.group_id || '';
+        localStorage.setItem('cocal_user', JSON.stringify(state.user));
+        localStorage.setItem('cocal_groups', JSON.stringify(state.groups));
+        localStorage.setItem('cocal_active_group', state.activeGroupId);
+        initAppScreen();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('cocal_user');
+      localStorage.removeItem('cocal_groups');
+      location.reload();
+    }
+
+    // ==========================================
+    // DASHBOARD & CALENDAR SETUP
+    // ==========================================
+    function initAppScreen() {
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appScreen').classList.remove('hidden');
+      document.getElementById('userBadge').innerHTML = `
+        <span class="w-3 h-3 rounded-full inline-block" style="background:${state.user.color_hex}"></span>
+        <span>${state.user.name}</span>
+      `;
+      renderGroupSelector();
+
+      if (!calendarInstance) {
+        calendarInstance = new FullCalendar.Calendar(document.getElementById('calendar'), {
+          initialView: 'dayGridMonth',
+          locale: 'th',
+          headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridMonth,timeGridWeek,listWeek'
+          },
+          height: 'auto',
+          selectable: true,
+          select: (info) => openEventModal(null, info.startStr, info.endStr),
+          eventClick: (info) => openEventModal(info.event.extendedProps.rawEvent)
+        });
+        calendarInstance.render();
+      }
+
+      if (state.activeGroupId) {
+        loadDashboardData();
+      } else {
+        openGroupModal();
+      }
+    }
+
+    function renderGroupSelector() {
+      const sel = document.getElementById('groupSelector');
+      sel.innerHTML = state.groups.map(g => `<option value="${g.group_id}" ${g.group_id === state.activeGroupId ? 'selected' : ''}>${g.group_name}</option>`).join('');
+      const activeG = state.groups.find(g => g.group_id === state.activeGroupId);
+      document.getElementById('inviteBadge').textContent = activeG ? `รหัสเชิญ: ${activeG.invite_code}` : '';
+    }
+
+    function changeGroup(groupId) {
+      state.activeGroupId = groupId;
+      localStorage.setItem('cocal_active_group', groupId);
+      renderGroupSelector();
+      loadDashboardData();
+    }
+
+    async function loadDashboardData() {
+      // 1. Stale-While-Revalidate: โหลดแคชทันที
+      const cacheKey = `cocal_cache_${state.activeGroupId}`;
+      const cached = localStorage.getItem(cacheKey);
+      if (cached) applyDashboardData(JSON.parse(cached));
+
+      // 2. ดึงข้อมูลล่าสุดจาก Google Sheets เบื้องหลัง
+      try {
+        const fresh = await callApi('GET_DASHBOARD', { userId: state.user.user_id, groupId: state.activeGroupId });
+        localStorage.setItem(cacheKey, JSON.stringify(fresh));
+        applyDashboardData(fresh);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    function applyDashboardData(data) {
+      state.members = data.members || [];
+      state.events = data.events || [];
+      state.polls = data.polls || [];
+
+      if (state.visibleMemberIds.size === 0) {
+        state.members.forEach(m => state.visibleMemberIds.add(m.user_id));
+      }
+
+      renderMemberLayers();
+      renderCalendarEvents();
+      renderPolls();
+      calculateFreeSlots();
+    }
+
+    function renderMemberLayers() {
+      const container = document.getElementById('memberLayers');
+      container.innerHTML = state.members.map(m => {
+        const checked = state.visibleMemberIds.has(m.user_id) ? 'checked' : '';
+        return `
+          <label class="flex items-center justify-between text-sm cursor-pointer p-1.5 rounded-lg hover:bg-slate-50">
+            <span class="flex items-center gap-2">
+              <input type="checkbox" ${checked} onchange="toggleMemberLayer('${m.user_id}')" class="rounded">
+              <span class="w-3 h-3 rounded-full" style="background:${m.color_hex}"></span>
+              <span>${m.name} ${m.user_id === state.user.user_id ? '(ฉัน)' : ''}</span>
+            </span>
+          </label>
+        `;
+      }).join('');
+    }
+
+    function toggleMemberLayer(uid) {
+      if (state.visibleMemberIds.has(uid)) state.visibleMemberIds.delete(uid);
+      else state.visibleMemberIds.add(uid);
+      renderCalendarEvents();
+      calculateFreeSlots();
+    }
+
+    function renderCalendarEvents() {
+      if (!calendarInstance) return;
+      const hideSub = document.getElementById('hideSubEventsToggle').checked;
+
+      const fcEvents = state.events
+        .filter(ev => state.visibleMemberIds.has(ev.creator_id))
+        .filter(ev => !(hideSub && ev.parent_event_id))
+        .map(ev => {
+          const creator = state.members.find(m => m.user_id === ev.creator_id);
+          const isBusy = ev.visibility === 'BUSY_ONLY';
+          const prefix = ev.parent_event_id ? '↳ ' : (isBusy ? '🔒 ' : '');
+          return {
+            id: ev.event_id,
+            title: `${prefix}${ev.title}`,
+            start: ev.start_time,
+            end: ev.end_time,
+            backgroundColor: isBusy ? '#94a3b8' : (creator?.color_hex || '#3b82f6'),
+            extendedProps: { rawEvent: ev }
+          };
+        });
+
+      calendarInstance.removeAllEvents();
+      calendarInstance.addEventSource(fcEvents);
+    }
+
+    // ==========================================
+    // SMART AVAILABILITY FINDER
+    // ==========================================
+    function calculateFreeSlots() {
+      const dateStr = document.getElementById('freeTimeDate').value;
+      const resDiv = document.getElementById('freeSlotsResult');
+      if (!dateStr) return;
+
+      const activeMembers = Array.from(state.visibleMemberIds);
+      if (activeMembers.length === 0) {
+        resDiv.innerHTML = '<span class="text-amber-600">กรุณาเปิดเลเยอร์สมาชิกอย่างน้อย 1 คน</span>';
+        return;
+      }
+
+      const dayEvents = state.events.filter(ev =>
+        activeMembers.includes(ev.creator_id) &&
+        ev.start_time.slice(0, 10) <= dateStr &&
+        ev.end_time.slice(0, 10) >= dateStr
+      );
+
+      const freeHours = [];
+      for (let h = 8; h <= 21; h++) {
+        const slotStart = new Date(`${dateStr}T${String(h).padStart(2, '0')}:00:00`);
+        const slotEnd = new Date(`${dateStr}T${String(h + 1).padStart(2, '0')}:00:00`);
+        const isBusy = dayEvents.some(ev => new Date(ev.start_time) < slotEnd && new Date(ev.end_time) > slotStart);
+        if (!isBusy) freeHours.push(`${String(h).padStart(2, '0')}:00 - ${String(h + 1).padStart(2, '0')}:00`);
+      }
+
+      resDiv.innerHTML = freeHours.length
+        ? `<div class="flex flex-wrap gap-1 mt-1">${freeHours.map(s => `<span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-medium">${s}</span>`).join('')}</div>`
+        : '<span class="text-rose-500">ไม่มีช่วงเวลาที่ทุกคนว่างพร้อมกันในวันนี้</span>';
+    }
+
+    // ==========================================
+    // EVENT MODAL (CRUD, SUB-EVENTS, TASKS, EXPENSES)
+    // ==========================================
+    function toLocalInput(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+      return d.toISOString().slice(0, 16);
+    }
+
+    function openEventModal(ev = null, defaultStart = '', defaultEnd = '', presetParentId = '') {
+      const isEdit = !!ev;
+      const isReadOnly = isEdit && ev.visibility === 'BUSY_ONLY' && ev.creator_id !== state.user.user_id;
+      if (isReadOnly) return alert('กิจกรรมนี้ตั้งค่าซ่อนรายละเอียดไว้ (แสดงเฉพาะสถานะไม่ว่าง)');
+
+      document.getElementById('modalTitle').textContent = isEdit ? 'แก้ไขรายละเอียดกิจกรรม' : (presetParentId ? 'เพิ่มกิจกรรมย่อย' : 'สร้างกิจกรรมใหม่');
+      document.getElementById('evId').value = ev?.event_id || '';
+      document.getElementById('evTitle').value = ev?.title || '';
+      document.getElementById('evStart').value = ev ? toLocalInput(ev.start_time) : (defaultStart ? `${defaultStart.slice(0, 10)}T09:00` : '');
+      document.getElementById('evEnd').value = ev ? toLocalInput(ev.end_time) : (defaultStart ? `${defaultStart.slice(0, 10)}T11:00` : '');
+      document.getElementById('evVisibility').value = ev?.visibility || 'PUBLIC';
+
+      // Populate Parent Event Dropdown
+      const parentSel = document.getElementById('evParent');
+      const mainEvents = state.events.filter(e => !e.parent_event_id && e.event_id !== ev?.event_id);
+      parentSel.innerHTML = '<option value="">-- เป็นกิจกรรมหลัก --</option>' +
+        mainEvents.map(m => `<option value="${m.event_id}">${m.title}</option>`).join('');
+      parentSel.value = ev?.parent_event_id || presetParentId || '';
+
+      // Buttons visibility
+      document.getElementById('btnDeleteEv').classList.toggle('hidden', !(isEdit && ev.creator_id === state.user.user_id));
+      document.getElementById('btnAddSubEv').classList.toggle('hidden', !(isEdit && !ev.parent_event_id));
+
+      // Render Tasks & Expenses
+      const tasks = ev ? JSON.parse(ev.participants_json || '[]') : [{ uid: state.user.user_id, status: 'GOING', task: '' }];
+      document.getElementById('tasksList').innerHTML = '';
+      tasks.forEach(t => addTaskRow(t));
+
+      const expenses = ev ? JSON.parse(ev.expenses_json || '[]') : [];
+      document.getElementById('expensesList').innerHTML = '';
+      expenses.forEach(ex => addExpenseRow(ex));
+      recalcExpenses();
+
+      document.getElementById('eventModal').classList.remove('hidden');
+    }
+
+    function createSubEventFromCurrent() {
+      const parentId = document.getElementById('evId').value;
+      const start = document.getElementById('evStart').value;
+      openEventModal(null, start, start, parentId);
+    }
+
+    function addTaskRow(data = { uid: state.user.user_id, status: 'GOING', task: '' }) {
+      const memberOpts = state.members.map(m => `<option value="${m.user_id}" ${m.user_id === data.uid ? 'selected' : ''}>${m.name}</option>`).join('');
+      const div = document.createElement('div');
+      div.className = 'flex gap-1.5 items-center task-row';
+      div.innerHTML = `
+        <select class="t-uid border rounded px-1.5 py-1 text-xs bg-white">${memberOpts}</select>
+        <select class="t-status border rounded px-1.5 py-1 text-xs bg-white">
+          <option value="GOING" ${data.status === 'GOING' ? 'selected' : ''}>ไป</option>
+          <option value="LATE" ${data.status === 'LATE' ? 'selected' : ''}>ตามไป</option>
+          <option value="NO" ${data.status === 'NO' ? 'selected' : ''}>ไม่ไป</option>
+        </select>
+        <input type="text" value="${data.task || ''}" placeholder="หน้าที่รับผิดชอบ..." class="t-note flex-1 border rounded px-2 py-1 text-xs">
+        <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-red-500 px-1">&times;</button>
+      `;
+      document.getElementById('tasksList').appendChild(div);
+    }
+
+    function addExpenseRow(data = { paid_by: state.user.user_id, amount: '', note: '' }) {
+      const memberOpts = state.members.map(m => `<option value="${m.user_id}" ${m.user_id === data.paid_by ? 'selected' : ''}>${m.name} จ่าย</option>`).join('');
+      const div = document.createElement('div');
+      div.className = 'flex gap-1.5 items-center expense-row';
+      div.innerHTML = `
+        <select onchange="recalcExpenses()" class="e-uid border rounded px-1.5 py-1 text-xs bg-white">${memberOpts}</select>
+        <input type="text" value="${data.note || ''}" placeholder="รายการ" class="e-note flex-1 border rounded px-2 py-1 text-xs">
+        <input type="number" oninput="recalcExpenses()" value="${data.amount || ''}" placeholder="บาท" class="e-amt w-20 border rounded px-2 py-1 text-xs text-right">
+        <button type="button" onclick="this.parentElement.remove(); recalcExpenses();" class="text-slate-400 hover:text-red-500 px-1">&times;</button>
+      `;
+      document.getElementById('expensesList').appendChild(div);
+    }
+
+    function recalcExpenses() {
+      const rows = Array.from(document.querySelectorAll('.expense-row'));
+      let total = 0;
+      rows.forEach(r => total += Number(r.querySelector('.e-amt').value || 0));
+      const perPerson = state.members.length ? (total / state.members.length).toFixed(2) : 0;
+      document.getElementById('expenseSummary').textContent = total > 0
+        ? `รวมทั้งหมด ${total.toLocaleString()} บาท (เฉลี่ยคนละ ${Number(perPerson).toLocaleString()} บาท)`
+        : 'ยังไม่มีรายการค่าใช้จ่าย';
+    }
+
+    async function handleSaveEvent(e) {
+      e.preventDefault();
+      const visibility = document.getElementById('evVisibility').value;
+      const tasks = Array.from(document.querySelectorAll('.task-row')).map(r => ({
+        uid: r.querySelector('.t-uid').value,
+        status: r.querySelector('.t-status').value,
+        task: r.querySelector('.t-note').value
+      }));
+      const expenses = Array.from(document.querySelectorAll('.expense-row')).map(r => ({
+        paid_by: r.querySelector('.e-uid').value,
+        note: r.querySelector('.e-note').value,
+        amount: Number(r.querySelector('.e-amt').value || 0)
+      })).filter(x => x.amount > 0);
+
+      const eventData = {
+        event_id: document.getElementById('evId').value || '',
+        parent_event_id: document.getElementById('evParent').value,
+        group_id: visibility === 'PRIVATE' ? '' : state.activeGroupId,
+        creator_id: state.user.user_id,
+        title: document.getElementById('evTitle').value,
+        start_time: new Date(document.getElementById('evStart').value).toISOString(),
+        end_time: new Date(document.getElementById('evEnd').value).toISOString(),
+        visibility,
+        participants_json: JSON.stringify(tasks),
+        expenses_json: JSON.stringify(expenses)
+      };
+
+      closeModal('eventModal');
+      try {
+        await callApi('SAVE_EVENT', { eventData });
+        await loadDashboardData();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    async function handleDeleteEvent() {
+      const eventId = document.getElementById('evId').value;
+      if (!eventId || !confirm('ยืนยันการลบกิจกรรมนี้ (รวมถึงกิจกรรมย่อยข้างใน)?')) return;
+      closeModal('eventModal');
+      try {
+        await callApi('DELETE_EVENT', { eventId, userId: state.user.user_id });
+        await loadDashboardData();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    // ==========================================
+    // POLLS & GROUPS
+    // ==========================================
+    function renderPolls() {
+      const container = document.getElementById('pollsContainer');
+      if (!state.polls.length) {
+        container.innerHTML = '<p class="text-slate-400">ยังไม่มีโพลนัดหมาย</p>';
+        return;
+      }
+      container.innerHTML = state.polls.map(p => {
+        const opts = JSON.parse(p.options_json || '[]');
+        return `
+          <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
+            <div class="font-semibold text-slate-800">${p.title}</div>
+            ${opts.map((o, idx) => {
+              const voted = o.votes.includes(state.user.user_id);
+              return `
+                <button onclick="handleVote('${p.poll_id}', ${idx})" class="w-full flex justify-between items-center px-2 py-1 rounded border text-left ${voted ? 'bg-blue-50 border-blue-400 text-blue-700 font-medium' : 'bg-white border-slate-200'}">
+                  <span>${o.slot.replace('T', ' ')}</span>
+                  <span class="bg-slate-200 text-slate-700 px-1.5 rounded-full text-[10px]">${o.votes.length} โหวต</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function handleVote(pollId, slotIndex) {
+      try {
+        await callApi('VOTE_POLL', { pollId, userId: state.user.user_id, slotIndex });
+        await loadDashboardData();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function openPollModal() { document.getElementById('pollModal').classList.remove('hidden'); }
+    async function submitCreatePoll() {
+      const title = document.getElementById('pollTitleInput').value.trim();
+      const s1 = document.getElementById('pollSlot1').value;
+      const s2 = document.getElementById('pollSlot2').value;
+      if (!title || !s1) return alert('กรุณากรอกหัวข้อและเวลาตัวเลือกแรก');
+      const options = [{ slot: s1, votes: [state.user.user_id] }];
+      if (s2) options.push({ slot: s2, votes: [] });
+
+      closeModal('pollModal');
+      await callApi('CREATE_POLL', { pollData: { group_id: state.activeGroupId, title, options } });
+      await loadDashboardData();
+    }
+
+    function openGroupModal() { document.getElementById('groupModal').classList.remove('hidden'); }
+    async function submitJoinGroup() {
+      const inviteCode = document.getElementById('joinCodeInput').value;
+      if (!inviteCode) return;
+      try {
+        const res = await callApi('JOIN_GROUP', { userId: state.user.user_id, inviteCode });
+        state.groups = res.groups;
+        localStorage.setItem('cocal_groups', JSON.stringify(state.groups));
+        closeModal('groupModal');
+        changeGroup(res.activeGroupId);
+      } catch (err) { alert(err.message); }
+    }
+
+    async function submitCreateGroup() {
+      const groupName = document.getElementById('newGroupNameInput').value;
+      if (!groupName) return;
+      try {
+        const res = await callApi('CREATE_GROUP', { userId: state.user.user_id, groupName });
+        state.groups = res.groups;
+        localStorage.setItem('cocal_groups', JSON.stringify(state.groups));
+        closeModal('groupModal');
+        changeGroup(res.activeGroupId);
+      } catch (err) { alert(err.message); }
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+  </script>
+</body>
+</html>
