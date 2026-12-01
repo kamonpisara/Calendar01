@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>CoCal — ปฏิทินร่วม & จัดการกิจกรรมกลุ่ม</title>
+  <title>CoCal RBAC — ปฏิทินร่วม & ระบบจัดการสิทธิ์</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
@@ -20,26 +20,26 @@
   <!-- LOADING BAR -->
   <div id="syncIndicator" class="hidden fixed top-0 left-0 right-0 h-1 bg-blue-500 animate-pulse z-50"></div>
 
-  <!-- AUTH / SETUP SCREEN -->
+  <!-- AUTH / REGISTRATION SCREEN -->
   <div id="authScreen" class="min-h-screen flex items-center justify-center p-4">
     <div class="bg-white max-w-md w-full rounded-2xl shadow-lg p-6 border border-slate-100">
-      <div class="text-center mb-6">
+      <div class="text-center mb-5">
         <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-blue-600 text-white text-xl font-bold mb-2">📅</div>
         <h1 class="text-2xl font-bold text-slate-900">CoCal Shared Calendar</h1>
-        <p class="text-sm text-slate-500">วางแผนร่วมกัน แยกกิจกรรมส่วนตัวได้ในที่เดียว</p>
+        <p class="text-xs text-slate-500">ระบบปฏิทินร่วมพร้อมการแบ่งสิทธิ์ (2-Tier RBAC)</p>
       </div>
 
       <!-- API URL Config -->
-      <div class="mb-4 p-3 bg-slate-50 rounded-xl border border-slate-200">
-        <label class="block text-xs font-semibold text-slate-600 mb-1">Google Apps Script Web App URL</label>
+      <div class="mb-4 p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+        <label class="block text-[11px] font-semibold text-slate-600 mb-1">Google Apps Script Web App URL</label>
         <input id="apiUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec"
-          class="w-full text-xs px-3 py-2 border rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
+          class="w-full text-xs px-3 py-1.5 border rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-500">
       </div>
 
       <!-- Tabs -->
       <div class="flex border-b mb-4 text-sm font-medium">
         <button id="tabLogin" onclick="switchAuthTab('login')" class="flex-1 py-2 border-b-2 border-blue-600 text-blue-600">เข้าสู่ระบบ</button>
-        <button id="tabRegister" onclick="switchAuthTab('register')" class="flex-1 py-2 text-slate-400">สมัครสมาชิกใหม่</button>
+        <button id="tabRegister" onclick="switchAuthTab('register')" class="flex-1 py-2 text-slate-400">ลงทะเบียนใหม่ (RBAC)</button>
       </div>
 
       <!-- Login Form -->
@@ -49,34 +49,67 @@
           <input id="loginEmail" type="email" required value="alex@example.com" class="w-full px-3 py-2 border rounded-lg text-sm">
         </div>
         <div>
-          <label class="text-xs font-medium text-slate-600">รหัส PIN (4 หลัก)</label>
+          <label class="text-xs font-medium text-slate-600">รหัส PIN</label>
           <input id="loginPin" type="password" required value="1234" class="w-full px-3 py-2 border rounded-lg text-sm">
         </div>
-        <p class="text-[11px] text-slate-400">ทดสอบ: alex@example.com (PIN: 1234) หรือ beam@example.com (PIN: 5678)</p>
+        <p class="text-[11px] text-slate-400">บัญชีทดสอบ Admin: alex@example.com (PIN: 1234)</p>
         <button type="submit" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium text-sm transition">เข้าสู่ปฏิทิน</button>
       </form>
 
-      <!-- Register Form -->
+      <!-- Register Form with RBAC Role Selection -->
       <form id="registerForm" onsubmit="handleAuth(event, 'REGISTER')" class="hidden space-y-3">
-        <div>
-          <label class="text-xs font-medium text-slate-600">ชื่อที่แสดงในปฏิทิน</label>
-          <input id="regName" type="text" required placeholder="เช่น มินท์" class="w-full px-3 py-2 border rounded-lg text-sm">
-        </div>
-        <div>
-          <label class="text-xs font-medium text-slate-600">อีเมล</label>
-          <input id="regEmail" type="email" required placeholder="mint@example.com" class="w-full px-3 py-2 border rounded-lg text-sm">
-        </div>
-        <div class="flex gap-2">
-          <div class="flex-1">
-            <label class="text-xs font-medium text-slate-600">ตั้งรหัส PIN</label>
-            <input id="regPin" type="password" required maxlength="6" placeholder="1234" class="w-full px-3 py-2 border rounded-lg text-sm">
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="text-xs font-medium text-slate-600">ชื่อที่แสดงในปฏิทิน</label>
+            <input id="regName" type="text" required placeholder="เช่น มินท์" class="w-full px-3 py-2 border rounded-lg text-sm">
           </div>
           <div>
             <label class="text-xs font-medium text-slate-600">สีประจำตัว</label>
-            <input id="regColor" type="color" value="#10B981" class="w-16 h-9 p-1 border rounded-lg cursor-pointer">
+            <input id="regColor" type="color" value="#10B981" class="w-full h-9 p-1 border rounded-lg cursor-pointer">
           </div>
         </div>
-        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-medium text-sm transition">สร้างบัญชี</button>
+
+        <div class="grid grid-cols-3 gap-2">
+          <div class="col-span-2">
+            <label class="text-xs font-medium text-slate-600">อีเมล</label>
+            <input id="regEmail" type="email" required placeholder="mint@example.com" class="w-full px-3 py-2 border rounded-lg text-sm">
+          </div>
+          <div>
+            <label class="text-xs font-medium text-slate-600">ตั้งรหัส PIN</label>
+            <input id="regPin" type="password" required maxlength="6" placeholder="1234" class="w-full px-3 py-2 border rounded-lg text-sm">
+          </div>
+        </div>
+
+        <!-- RBAC Role Selection -->
+        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+          <label class="block text-xs font-bold text-slate-700">1. เลือกประเภทบัญชี (System Role)</label>
+          <select id="regRole" onchange="toggleOrgSecretField()" class="w-full px-2.5 py-2 border rounded-lg text-xs bg-white font-medium">
+            <option value="MEMBER">👤 สมาชิกทั่วไป (Member) — เข้าร่วมกลุ่มด้วยรหัสเชิญ (ใช้งานได้ทันที)</option>
+            <option value="ORGANIZER">👑 ผู้จัดกิจกรรม (Organizer) — สร้างกลุ่มปฏิทินใหม่ได้</option>
+          </select>
+
+          <div id="orgSecretBox" class="hidden pt-1">
+            <label class="block text-[11px] text-amber-700 font-medium mb-1">รหัสยืนยันองค์กร (ถ้าไม่มี บัญชีจะรอ Admin อนุมัติก่อน)</label>
+            <input id="regOrgSecret" type="password" placeholder="กรอกรหัสลับ (ทดสอบ: ORG2026)" class="w-full px-2.5 py-1.5 border border-amber-300 rounded-lg text-xs bg-white">
+          </div>
+        </div>
+
+        <!-- Default Privacy & Auto-Join -->
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">ความเป็นส่วนตัวเริ่มต้น</label>
+            <select id="regPrivacy" class="w-full px-2 py-1.5 border rounded-lg text-xs bg-white">
+              <option value="FULL">🌐 เห็นรายละเอียดทั้งหมด</option>
+              <option value="BUSY_ONLY">🔒 เห็นเฉพาะ "ไม่ว่าง"</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-medium text-slate-600 mb-1">รหัสเชิญเข้ากลุ่ม (ถ้ามี)</label>
+            <input id="regInviteCode" type="text" placeholder="เช่น JP2026" class="w-full px-2.5 py-1.5 border rounded-lg text-xs uppercase">
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-medium text-sm transition">ลงทะเบียนใช้งาน</button>
       </form>
     </div>
   </div>
@@ -85,16 +118,30 @@
   <div id="appScreen" class="hidden min-h-screen flex flex-col">
     <!-- Top Navbar -->
     <header class="bg-white border-b border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-2.5">
         <span class="font-bold text-lg text-slate-900">📅 CoCal</span>
-        <select id="groupSelector" onchange="changeGroup(this.value)" class="bg-slate-100 border-0 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700 focus:ring-2 focus:ring-blue-500"></select>
-        <button onclick="openGroupModal()" class="text-xs bg-slate-800 text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-700">+ สร้าง/เข้ากลุ่ม</button>
+        <select id="groupSelector" onchange="changeGroup(this.value)" class="bg-slate-100 border-0 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-700"></select>
+        <button onclick="openGroupModal()" class="text-xs bg-slate-800 text-white px-2.5 py-1.5 rounded-lg hover:bg-slate-700">+ กลุ่มปฏิทิน</button>
         <span id="inviteBadge" class="hidden md:inline-block text-xs bg-blue-50 text-blue-700 px-2.5 py-1 rounded-md font-mono"></span>
+        <span id="myGroupRoleBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700"></span>
       </div>
 
-      <div class="flex items-center gap-3">
-        <button onclick="openEventModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium px-3.5 py-1.5 rounded-lg shadow-sm">+ เพิ่มกิจกรรม</button>
-        <div id="userBadge" class="flex items-center gap-2 text-sm font-medium"></div>
+      <div class="flex items-center gap-2.5">
+        <!-- System Admin Button -->
+        <button id="btnSysAdmin" onclick="openSysAdminModal()" class="hidden text-xs bg-amber-500 hover:bg-amber-600 text-white font-medium px-3 py-1.5 rounded-lg shadow-xs">
+          🛡️ Admin ระบบ
+        </button>
+
+        <!-- Group Members & Permissions Button -->
+        <button onclick="openGroupMembersModal()" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium px-3 py-1.5 rounded-lg">
+          👥 สมาชิก & สิทธิ์
+        </button>
+
+        <button id="btnAddEvent" onclick="openEventModal()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs md:text-sm font-medium px-3.5 py-1.5 rounded-lg shadow-xs">
+          + เพิ่มกิจกรรม
+        </button>
+
+        <div id="userBadge" class="flex items-center gap-1.5 text-xs md:text-sm font-medium pl-2 border-l"></div>
         <button onclick="logout()" class="text-xs text-slate-400 hover:text-red-500">ออก</button>
       </div>
     </header>
@@ -102,45 +149,93 @@
     <!-- Main Content Grid -->
     <div class="flex-1 max-w-7xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-4 gap-5">
       
-      <!-- LEFT SIDEBAR: LAYERS, FREE TIME & POLLS -->
+      <!-- LEFT SIDEBAR -->
       <aside class="space-y-4">
-        <!-- Layer Control -->
-        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
-          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">เลเยอร์สมาชิก (เปิด/ปิดการแสดงผล)</h2>
+        <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-100">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">เลเยอร์สมาชิก</h2>
           <div id="memberLayers" class="space-y-2"></div>
           <hr class="my-3">
           <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
             <input type="checkbox" id="hideSubEventsToggle" onchange="renderCalendarEvents()" class="rounded text-blue-600">
-            <span>แสดงเฉพาะกิจกรรมหลัก (ซ่อนกิจกรรมย่อย)</span>
+            <span>ซ่อนกิจกรรมย่อย (ดูเฉพาะกิจกรรมหลัก)</span>
           </label>
         </div>
 
-        <!-- Smart Availability Finder -->
-        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+        <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-100">
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">🔍 หาเวลาว่างตรงกัน</h2>
           <input type="date" id="freeTimeDate" onchange="calculateFreeSlots()" class="w-full text-xs border rounded-lg px-2.5 py-1.5 mb-2">
-          <div id="freeSlotsResult" class="text-xs text-slate-600 space-y-1">เลือกวันที่เพื่อคำนวณเวลาว่างของทุกคนที่เปิดเลเยอร์อยู่</div>
+          <div id="freeSlotsResult" class="text-xs text-slate-600 space-y-1">เลือกวันที่เพื่อคำนวณเวลาว่าง</div>
         </div>
 
-        <!-- Polls -->
-        <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+        <div class="bg-white p-4 rounded-2xl shadow-xs border border-slate-100">
           <div class="flex items-center justify-between mb-2">
             <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">📊 โหวตวันนัดหมาย</h2>
-            <button onclick="openPollModal()" class="text-xs text-blue-600 hover:underline">+ สร้างโพล</button>
+            <button id="btnCreatePoll" onclick="openPollModal()" class="text-xs text-blue-600 hover:underline">+ สร้างโพล</button>
           </div>
           <div id="pollsContainer" class="space-y-3 text-xs"></div>
         </div>
       </aside>
 
       <!-- RIGHT MAIN CALENDAR -->
-      <main class="lg:col-span-3 bg-white p-4 rounded-2xl shadow-sm border border-slate-100">
+      <main class="lg:col-span-3 bg-white p-4 rounded-2xl shadow-xs border border-slate-100">
         <div id="calendar"></div>
       </main>
     </div>
   </div>
 
-  <!-- EVENT MODAL (CREATE / EDIT / SUB-EVENT / TASKS / EXPENSES) -->
-  <div id="eventModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 flex items-center justify-center p-4 overflow-y-auto">
+  <!-- MODAL 1: SYSTEM ADMIN PANEL (APPROVE USERS & SYSTEM ROLES) -->
+  <div id="sysAdminModal" class="hidden fixed inset-0 bg-slate-900/50 z-40 flex items-center justify-center p-4">
+    <div class="bg-white max-w-2xl w-full rounded-2xl shadow-xl p-6 max-h-[85vh] flex flex-col">
+      <div class="flex justify-between items-center mb-4">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">🛡️ System Admin — จัดการบัญชีและสิทธิ์ระบบ</h3>
+          <p class="text-xs text-slate-500">อนุมัติผู้สมัครระดับ Organizer หรือปรับเปลี่ยนบทบาทผู้ใช้งานในระบบ</p>
+        </div>
+        <button onclick="closeModal('sysAdminModal')" class="text-slate-400 hover:text-slate-600 text-2xl">&times;</button>
+      </div>
+      <div class="overflow-y-auto flex-1 border rounded-xl">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-100 text-slate-600 sticky top-0">
+            <tr>
+              <th class="p-3">ผู้ใช้งาน</th>
+              <th class="p-3">สิทธิ์ระบบ (System Role)</th>
+              <th class="p-3">สถานะบัญชี</th>
+              <th class="p-3 text-right">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="adminUsersTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: GROUP MEMBERS & GROUP-LEVEL RBAC -->
+  <div id="groupMembersModal" class="hidden fixed inset-0 bg-slate-900/50 z-40 flex items-center justify-center p-4">
+    <div class="bg-white max-w-xl w-full rounded-2xl shadow-xl p-6 max-h-[85vh] flex flex-col">
+      <div class="flex justify-between items-center mb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">👥 สมาชิกและสิทธิ์ภายในกลุ่ม</h3>
+          <p class="text-xs text-slate-500">กำหนดบทบาท: Group Admin, Editor, Contributor หรือ Viewer</p>
+        </div>
+        <button onclick="closeModal('groupMembersModal')" class="text-slate-400 hover:text-slate-600 text-2xl">&times;</button>
+      </div>
+      <div class="overflow-y-auto flex-1 border rounded-xl">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="bg-slate-100 text-slate-600">
+            <tr>
+              <th class="p-3">สมาชิก</th>
+              <th class="p-3">บทบาทในกลุ่ม</th>
+              <th class="p-3 text-right">ลบ</th>
+            </tr>
+          </thead>
+          <tbody id="groupMembersTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: EVENT MODAL -->
+  <div id="eventModal" class="hidden fixed inset-0 bg-slate-900/50 z-40 flex items-center justify-center p-4 overflow-y-auto">
     <div class="bg-white max-w-lg w-full rounded-2xl shadow-xl p-6 my-8">
       <div class="flex justify-between items-center mb-4">
         <h3 id="modalTitle" class="text-lg font-bold text-slate-900">รายละเอียดกิจกรรม</h3>
@@ -149,10 +244,9 @@
 
       <form id="eventForm" onsubmit="handleSaveEvent(event)" class="space-y-3 text-sm">
         <input type="hidden" id="evId">
-        
         <div>
           <label class="block text-xs font-medium text-slate-600 mb-1">ชื่อกิจกรรม</label>
-          <input id="evTitle" type="text" required placeholder="เช่น ทริปเชียงใหม่ หรือ แยกไปคาเฟ่" class="w-full px-3 py-2 border rounded-lg">
+          <input id="evTitle" type="text" required class="w-full px-3 py-2 border rounded-lg">
         </div>
 
         <div class="grid grid-cols-2 gap-3">
@@ -168,7 +262,7 @@
 
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-600 mb-1">สังกัดกิจกรรมหลัก (ถ้าแยกทำ)</label>
+            <label class="block text-xs font-medium text-slate-600 mb-1">สังกัดกิจกรรมหลัก</label>
             <select id="evParent" class="w-full px-2.5 py-2 border rounded-lg text-xs bg-white">
               <option value="">-- เป็นกิจกรรมหลัก --</option>
             </select>
@@ -176,14 +270,13 @@
           <div>
             <label class="block text-xs font-medium text-slate-600 mb-1">ความเป็นส่วนตัว</label>
             <select id="evVisibility" class="w-full px-2.5 py-2 border rounded-lg text-xs bg-white">
-              <option value="PUBLIC">🌐 สาธารณะในกลุ่ม (เห็นทุกคน)</option>
-              <option value="BUSY_ONLY">🔒 แสดงแค่ "ไม่ว่าง" (ซ่อนชื่อ)</option>
+              <option value="PUBLIC">🌐 สาธารณะในกลุ่ม</option>
+              <option value="BUSY_ONLY">🔒 แสดงแค่ "ไม่ว่าง"</option>
               <option value="PRIVATE">👤 ส่วนตัว (เห็นคนเดียว)</option>
             </select>
           </div>
         </div>
 
-        <!-- Sub-section: Tasks & RSVP -->
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
           <div class="flex justify-between items-center">
             <span class="text-xs font-bold text-slate-700">✅ แบ่งหน้าที่ & การเข้าร่วม</span>
@@ -192,7 +285,6 @@
           <div id="tasksList" class="space-y-1.5"></div>
         </div>
 
-        <!-- Sub-section: Expense Splitting -->
         <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
           <div class="flex justify-between items-center">
             <span class="text-xs font-bold text-slate-700">💸 บันทึกและหารค่าใช้จ่าย</span>
@@ -205,15 +297,15 @@
         <div class="flex justify-between items-center pt-3">
           <div class="flex gap-2">
             <button type="button" id="btnDeleteEv" onclick="handleDeleteEvent()" class="hidden px-3 py-2 text-xs text-red-600 hover:bg-red-50 rounded-lg">ลบกิจกรรม</button>
-            <button type="button" id="btnAddSubEv" onclick="createSubEventFromCurrent()" class="hidden px-3 py-2 text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg">+ สร้างกิจกรรมย่อยข้างใน</button>
+            <button type="button" id="btnAddSubEv" onclick="createSubEventFromCurrent()" class="hidden px-3 py-2 text-xs bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg">+ สร้างกิจกรรมย่อย</button>
           </div>
-          <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium">บันทึก</button>
+          <button type="submit" id="btnSaveEv" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-medium">บันทึก</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- GROUP MODAL -->
+  <!-- MODAL 4: GROUP JOIN / CREATE -->
   <div id="groupModal" class="hidden fixed inset-0 bg-slate-900/50 z-40 flex items-center justify-center p-4">
     <div class="bg-white max-w-sm w-full rounded-2xl p-6 space-y-4">
       <div class="flex justify-between items-center">
@@ -227,9 +319,8 @@
           <button onclick="submitJoinGroup()" class="px-4 py-2 bg-slate-800 text-white rounded-lg text-sm">เข้าร่วม</button>
         </div>
       </div>
-      <hr>
-      <div class="space-y-2">
-        <label class="text-xs font-medium text-slate-600">หรือสร้างปฏิทินกลุ่มใหม่</label>
+      <div id="createGroupSection" class="space-y-2 pt-3 border-t">
+        <label class="text-xs font-medium text-slate-600">สร้างปฏิทินกลุ่มใหม่ (เฉพาะ Organizer / Admin)</label>
         <div class="flex gap-2">
           <input id="newGroupNameInput" type="text" placeholder="ชื่อกลุ่มใหม่" class="flex-1 px-3 py-2 border rounded-lg text-sm">
           <button onclick="submitCreateGroup()" class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm">สร้าง</button>
@@ -238,7 +329,7 @@
     </div>
   </div>
 
-  <!-- POLL MODAL -->
+  <!-- MODAL 5: POLL MODAL -->
   <div id="pollModal" class="hidden fixed inset-0 bg-slate-900/50 z-40 flex items-center justify-center p-4">
     <div class="bg-white max-w-sm w-full rounded-2xl p-6 space-y-3">
       <div class="flex justify-between items-center">
@@ -253,16 +344,14 @@
   </div>
 
   <script>
-    // ==========================================
-    // CONFIGURATION & STATE
-    // ==========================================
-    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbwCZy555ivwmPJYIP51vXHUOxKFiP7hPIldIE14LBejU3FO-lUQh1f2DRRbsaPL74tlfw/exec';
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyvuSdP7wxztMQDte12oIme15O6-XrRvt6O24JENMsVWKcvcR4Ek15RSbh93xG90n0XcQ/exec';
 
     let state = {
       apiUrl: localStorage.getItem('cocal_api_url') || (DEFAULT_GAS_URL.startsWith('http') ? DEFAULT_GAS_URL : ''),
       user: JSON.parse(localStorage.getItem('cocal_user') || 'null'),
       groups: JSON.parse(localStorage.getItem('cocal_groups') || '[]'),
       activeGroupId: localStorage.getItem('cocal_active_group') || '',
+      myGroupRole: 'CONTRIBUTOR',
       members: [],
       events: [],
       polls: [],
@@ -271,9 +360,6 @@
 
     let calendarInstance = null;
 
-    // ==========================================
-    // API HELPER (AVOID CORS PREFLIGHT)
-    // ==========================================
     async function callApi(action, payload = {}) {
       if (!state.apiUrl) throw new Error('กรุณาระบุ Google Apps Script Web App URL ก่อน');
       document.getElementById('syncIndicator').classList.remove('hidden');
@@ -291,15 +377,10 @@
       }
     }
 
-    // ==========================================
-    // INIT & AUTH
-    // ==========================================
     window.addEventListener('DOMContentLoaded', () => {
       document.getElementById('apiUrlInput').value = state.apiUrl;
       document.getElementById('freeTimeDate').valueAsDate = new Date();
-      if (state.user && state.apiUrl) {
-        initAppScreen();
-      }
+      if (state.user && state.apiUrl) initAppScreen();
     });
 
     function switchAuthTab(tab) {
@@ -310,6 +391,11 @@
       document.getElementById('tabRegister').className = !isLogin ? 'flex-1 py-2 border-b-2 border-blue-600 text-blue-600' : 'flex-1 py-2 text-slate-400';
     }
 
+    function toggleOrgSecretField() {
+      const role = document.getElementById('regRole').value;
+      document.getElementById('orgSecretBox').classList.toggle('hidden', role !== 'ORGANIZER');
+    }
+
     async function handleAuth(e, type) {
       e.preventDefault();
       const url = document.getElementById('apiUrlInput').value.trim();
@@ -318,25 +404,44 @@
       localStorage.setItem('cocal_api_url', url);
 
       try {
-        const payload = type === 'LOGIN'
-          ? { email: document.getElementById('loginEmail').value, pin: document.getElementById('loginPin').value }
-          : {
-              name: document.getElementById('regName').value,
-              email: document.getElementById('regEmail').value,
-              pin: document.getElementById('regPin').value,
-              color_hex: document.getElementById('regColor').value
-            };
-        const data = await callApi(type, payload);
-        state.user = data.user;
-        state.groups = data.groups;
-        state.activeGroupId = data.groups[0]?.group_id || '';
-        localStorage.setItem('cocal_user', JSON.stringify(state.user));
-        localStorage.setItem('cocal_groups', JSON.stringify(state.groups));
-        localStorage.setItem('cocal_active_group', state.activeGroupId);
-        initAppScreen();
+        if (type === 'LOGIN') {
+          const data = await callApi('LOGIN', {
+            email: document.getElementById('loginEmail').value,
+            pin: document.getElementById('loginPin').value
+          });
+          completeLogin(data.user, data.groups, data.groups[0]?.group_id || '');
+        } else {
+          const data = await callApi('REGISTER', {
+            name: document.getElementById('regName').value,
+            email: document.getElementById('regEmail').value,
+            pin: document.getElementById('regPin').value,
+            color_hex: document.getElementById('regColor').value,
+            requested_role: document.getElementById('regRole').value,
+            org_secret: document.getElementById('regOrgSecret').value,
+            default_privacy: document.getElementById('regPrivacy').value,
+            invite_code: document.getElementById('regInviteCode').value
+          });
+
+          if (data.isPending) {
+            alert('ลงทะเบียนสำเร็จ! บัญชี Organizer ของคุณอยู่ในสถานะรออนุมัติจาก System Admin');
+            switchAuthTab('login');
+            return;
+          }
+          completeLogin(data.user, data.groups, data.joinedGroupId || data.groups[0]?.group_id || '');
+        }
       } catch (err) {
         alert(err.message);
       }
+    }
+
+    function completeLogin(user, groups, activeGroupId) {
+      state.user = user;
+      state.groups = groups;
+      state.activeGroupId = activeGroupId;
+      localStorage.setItem('cocal_user', JSON.stringify(user));
+      localStorage.setItem('cocal_groups', JSON.stringify(groups));
+      localStorage.setItem('cocal_active_group', activeGroupId);
+      initAppScreen();
     }
 
     function logout() {
@@ -346,39 +451,50 @@
     }
 
     // ==========================================
-    // DASHBOARD & CALENDAR SETUP
+    // APP SCREEN & RBAC UI ENFORCEMENT
     // ==========================================
     function initAppScreen() {
       document.getElementById('authScreen').classList.add('hidden');
       document.getElementById('appScreen').classList.remove('hidden');
+
+      const sysBadge = state.user.system_role === 'SYS_ADMIN' ? '🛡️' : (state.user.system_role === 'ORGANIZER' ? '👑' : '👤');
       document.getElementById('userBadge').innerHTML = `
-        <span class="w-3 h-3 rounded-full inline-block" style="background:${state.user.color_hex}"></span>
-        <span>${state.user.name}</span>
+        <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${state.user.color_hex}"></span>
+        <span>${sysBadge} ${state.user.name}</span>
       `;
+
+      // แสดงปุ่ม Admin ระบบ เฉพาะ SYS_ADMIN
+      document.getElementById('btnSysAdmin').classList.toggle('hidden', state.user.system_role !== 'SYS_ADMIN');
+      // ซ่อนช่องสร้างกลุ่มใหม่ หากเป็น MEMBER ธรรมดา
+      document.getElementById('createGroupSection').classList.toggle('hidden', state.user.system_role === 'MEMBER');
+
       renderGroupSelector();
 
       if (!calendarInstance) {
         calendarInstance = new FullCalendar.Calendar(document.getElementById('calendar'), {
           initialView: 'dayGridMonth',
           locale: 'th',
-          headerToolbar: {
-            left: 'prev,next today',
-            center: 'title',
-            right: 'dayGridMonth,timeGridWeek,listWeek'
-          },
+          headerToolbar: { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,listWeek' },
           height: 'auto',
           selectable: true,
-          select: (info) => openEventModal(null, info.startStr, info.endStr),
+          select: (info) => {
+            if (state.myGroupRole === 'VIEWER') return alert('สิทธิ์ระดับ Viewer ไม่สามารถเพิ่มกิจกรรมได้');
+            openEventModal(null, info.startStr, info.endStr);
+          },
           eventClick: (info) => openEventModal(info.event.extendedProps.rawEvent)
         });
         calendarInstance.render();
       }
 
-      if (state.activeGroupId) {
-        loadDashboardData();
-      } else {
-        openGroupModal();
-      }
+      if (state.activeGroupId) loadDashboardData();
+      else openGroupModal();
+    }
+
+    function applyGroupRolePermissions() {
+      const role = state.myGroupRole;
+      document.getElementById('myGroupRoleBadge').textContent = `สิทธิ์ในกลุ่ม: ${role}`;
+      document.getElementById('btnAddEvent').classList.toggle('hidden', role === 'VIEWER');
+      document.getElementById('btnCreatePoll').classList.toggle('hidden', !['GROUP_ADMIN', 'EDITOR'].includes(role));
     }
 
     function renderGroupSelector() {
@@ -390,18 +506,17 @@
 
     function changeGroup(groupId) {
       state.activeGroupId = groupId;
+      state.visibleMemberIds.clear();
       localStorage.setItem('cocal_active_group', groupId);
       renderGroupSelector();
       loadDashboardData();
     }
 
     async function loadDashboardData() {
-      // 1. Stale-While-Revalidate: โหลดแคชทันที
       const cacheKey = `cocal_cache_${state.activeGroupId}`;
       const cached = localStorage.getItem(cacheKey);
       if (cached) applyDashboardData(JSON.parse(cached));
 
-      // 2. ดึงข้อมูลล่าสุดจาก Google Sheets เบื้องหลัง
       try {
         const fresh = await callApi('GET_DASHBOARD', { userId: state.user.user_id, groupId: state.activeGroupId });
         localStorage.setItem(cacheKey, JSON.stringify(fresh));
@@ -415,6 +530,9 @@
       state.members = data.members || [];
       state.events = data.events || [];
       state.polls = data.polls || [];
+      state.myGroupRole = data.myGroupRole || 'CONTRIBUTOR';
+
+      applyGroupRolePermissions();
 
       if (state.visibleMemberIds.size === 0) {
         state.members.forEach(m => state.visibleMemberIds.add(m.user_id));
@@ -426,17 +544,152 @@
       calculateFreeSlots();
     }
 
+    // ==========================================
+    // SYSTEM ADMIN PANEL & GROUP MEMBERS RBAC MODALS
+    // ==========================================
+    async function openSysAdminModal() {
+      document.getElementById('sysAdminModal').classList.remove('hidden');
+      const tbody = document.getElementById('adminUsersTableBody');
+      tbody.innerHTML = '<tr><td colspan="4" class="p-4 text-center text-slate-400">กำลังโหลดรายชื่อผู้ใช้...</td></tr>';
+
+      try {
+        const users = await callApi('GET_ADMIN_USERS', { adminId: state.user.user_id });
+        renderAdminUsersTable(users);
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function renderAdminUsersTable(users) {
+      const tbody = document.getElementById('adminUsersTableBody');
+      tbody.innerHTML = users.map(u => {
+        const isPending = u.account_status === 'PENDING';
+        return `
+          <tr class="${isPending ? 'bg-amber-50/70' : ''}">
+            <td class="p-3">
+              <div class="font-semibold text-slate-800 flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full" style="background:${u.color_hex}"></span> ${u.name}
+              </div>
+              <div class="text-[11px] text-slate-400">${u.email}</div>
+            </td>
+            <td class="p-3">
+              <select id="sysRole_${u.user_id}" class="border rounded px-2 py-1 bg-white">
+                <option value="MEMBER" ${u.system_role === 'MEMBER' ? 'selected' : ''}>MEMBER</option>
+                <option value="ORGANIZER" ${u.system_role === 'ORGANIZER' ? 'selected' : ''}>ORGANIZER</option>
+                <option value="SYS_ADMIN" ${u.system_role === 'SYS_ADMIN' ? 'selected' : ''}>SYS_ADMIN</option>
+              </select>
+            </td>
+            <td class="p-3">
+              <select id="sysStatus_${u.user_id}" class="border rounded px-2 py-1 bg-white font-medium ${isPending ? 'text-amber-700 border-amber-400' : ''}">
+                <option value="ACTIVE" ${u.account_status === 'ACTIVE' ? 'selected' : ''}>✅ ACTIVE</option>
+                <option value="PENDING" ${u.account_status === 'PENDING' ? 'selected' : ''}>⏳ PENDING</option>
+                <option value="SUSPENDED" ${u.account_status === 'SUSPENDED' ? 'selected' : ''}>🚫 SUSPENDED</option>
+              </select>
+            </td>
+            <td class="p-3 text-right">
+              <button onclick="saveUserRBAC('${u.user_id}')" class="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg">บันทึก</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function saveUserRBAC(targetUserId) {
+      const system_role = document.getElementById(`sysRole_${targetUserId}`).value;
+      const account_status = document.getElementById(`sysStatus_${targetUserId}`).value;
+      try {
+        const updatedUsers = await callApi('UPDATE_USER_RBAC', {
+          adminId: state.user.user_id,
+          targetUserId,
+          system_role,
+          account_status
+        });
+        renderAdminUsersTable(updatedUsers);
+        alert('อัปเดตสิทธิ์ผู้ใช้งานเรียบร้อย');
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    function openGroupMembersModal() {
+      document.getElementById('groupMembersModal').classList.remove('hidden');
+      const canManage = state.myGroupRole === 'GROUP_ADMIN' || state.user.system_role === 'SYS_ADMIN';
+      const tbody = document.getElementById('groupMembersTableBody');
+
+      tbody.innerHTML = state.members.map(m => {
+        const isSelf = m.user_id === state.user.user_id;
+        return `
+          <tr>
+            <td class="p-3">
+              <div class="font-semibold flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full" style="background:${m.color_hex}"></span>
+                <span>${m.name} ${isSelf ? '(ฉัน)' : ''}</span>
+              </div>
+              <div class="text-[11px] text-slate-400">Privacy: ${m.default_privacy}</div>
+            </td>
+            <td class="p-3">
+              ${canManage && !isSelf ? `
+                <select onchange="changeGroupMemberRole('${m.user_id}', this.value)" class="border rounded px-2 py-1 bg-white">
+                  <option value="GROUP_ADMIN" ${m.role === 'GROUP_ADMIN' ? 'selected' : ''}>GROUP_ADMIN</option>
+                  <option value="EDITOR" ${m.role === 'EDITOR' ? 'selected' : ''}>EDITOR</option>
+                  <option value="CONTRIBUTOR" ${m.role === 'CONTRIBUTOR' ? 'selected' : ''}>CONTRIBUTOR</option>
+                  <option value="VIEWER" ${m.role === 'VIEWER' ? 'selected' : ''}>VIEWER</option>
+                </select>
+              ` : `<span class="px-2 py-0.5 rounded bg-slate-100 font-semibold">${m.role}</span>`}
+            </td>
+            <td class="p-3 text-right">
+              ${canManage && !isSelf ? `<button onclick="kickGroupMember('${m.user_id}')" class="text-red-500 hover:underline">ลบออก</button>` : '-'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function changeGroupMemberRole(targetUserId, newRole) {
+      try {
+        await callApi('UPDATE_MEMBER_ROLE', {
+          actorId: state.user.user_id,
+          groupId: state.activeGroupId,
+          targetUserId,
+          newRole
+        });
+        await loadDashboardData();
+      } catch (err) {
+        alert(err.message);
+        openGroupMembersModal();
+      }
+    }
+
+    async function kickGroupMember(targetUserId) {
+      if (!confirm('ยืนยันการลบสมาชิกคนนี้ออกจากกลุ่ม?')) return;
+      try {
+        await callApi('REMOVE_MEMBER', {
+          actorId: state.user.user_id,
+          groupId: state.activeGroupId,
+          targetUserId
+        });
+        await loadDashboardData();
+        openGroupMembersModal();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    // ==========================================
+    // CALENDAR, EVENTS, FREE TIME & POLLS
+    // ==========================================
     function renderMemberLayers() {
       const container = document.getElementById('memberLayers');
       container.innerHTML = state.members.map(m => {
         const checked = state.visibleMemberIds.has(m.user_id) ? 'checked' : '';
         return `
-          <label class="flex items-center justify-between text-sm cursor-pointer p-1.5 rounded-lg hover:bg-slate-50">
+          <label class="flex items-center justify-between text-xs cursor-pointer p-1.5 rounded-lg hover:bg-slate-50">
             <span class="flex items-center gap-2">
               <input type="checkbox" ${checked} onchange="toggleMemberLayer('${m.user_id}')" class="rounded">
-              <span class="w-3 h-3 rounded-full" style="background:${m.color_hex}"></span>
-              <span>${m.name} ${m.user_id === state.user.user_id ? '(ฉัน)' : ''}</span>
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${m.color_hex}"></span>
+              <span>${m.name}</span>
             </span>
+            <span class="text-[10px] text-slate-400">${m.role}</span>
           </label>
         `;
       }).join('');
@@ -474,17 +727,14 @@
       calendarInstance.addEventSource(fcEvents);
     }
 
-    // ==========================================
-    // SMART AVAILABILITY FINDER
-    // ==========================================
     function calculateFreeSlots() {
       const dateStr = document.getElementById('freeTimeDate').value;
       const resDiv = document.getElementById('freeSlotsResult');
       if (!dateStr) return;
 
       const activeMembers = Array.from(state.visibleMemberIds);
-      if (activeMembers.length === 0) {
-        resDiv.innerHTML = '<span class="text-amber-600">กรุณาเปิดเลเยอร์สมาชิกอย่างน้อย 1 คน</span>';
+      if (!activeMembers.length) {
+        resDiv.innerHTML = '<span class="text-amber-600">เปิดเลเยอร์สมาชิกอย่างน้อย 1 คน</span>';
         return;
       }
 
@@ -499,17 +749,14 @@
         const slotStart = new Date(`${dateStr}T${String(h).padStart(2, '0')}:00:00`);
         const slotEnd = new Date(`${dateStr}T${String(h + 1).padStart(2, '0')}:00:00`);
         const isBusy = dayEvents.some(ev => new Date(ev.start_time) < slotEnd && new Date(ev.end_time) > slotStart);
-        if (!isBusy) freeHours.push(`${String(h).padStart(2, '0')}:00 - ${String(h + 1).padStart(2, '0')}:00`);
+        if (!isBusy) freeHours.push(`${String(h).padStart(2, '0')}:00-${String(h + 1).padStart(2, '0')}:00`);
       }
 
       resDiv.innerHTML = freeHours.length
         ? `<div class="flex flex-wrap gap-1 mt-1">${freeHours.map(s => `<span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-medium">${s}</span>`).join('')}</div>`
-        : '<span class="text-rose-500">ไม่มีช่วงเวลาที่ทุกคนว่างพร้อมกันในวันนี้</span>';
+        : '<span class="text-rose-500">ไม่มีเวลาว่างตรงกันในวันนี้</span>';
     }
 
-    // ==========================================
-    // EVENT MODAL (CRUD, SUB-EVENTS, TASKS, EXPENSES)
-    // ==========================================
     function toLocalInput(isoStr) {
       if (!isoStr) return '';
       const d = new Date(isoStr);
@@ -519,28 +766,31 @@
 
     function openEventModal(ev = null, defaultStart = '', defaultEnd = '', presetParentId = '') {
       const isEdit = !!ev;
-      const isReadOnly = isEdit && ev.visibility === 'BUSY_ONLY' && ev.creator_id !== state.user.user_id;
-      if (isReadOnly) return alert('กิจกรรมนี้ตั้งค่าซ่อนรายละเอียดไว้ (แสดงเฉพาะสถานะไม่ว่าง)');
+      const isBusyHidden = isEdit && ev.visibility === 'BUSY_ONLY' && ev.creator_id !== state.user.user_id;
+      if (isBusyHidden) return alert('กิจกรรมนี้ตั้งค่าซ่อนรายละเอียดไว้ (แสดงเฉพาะสถานะไม่ว่าง)');
 
-      document.getElementById('modalTitle').textContent = isEdit ? 'แก้ไขรายละเอียดกิจกรรม' : (presetParentId ? 'เพิ่มกิจกรรมย่อย' : 'สร้างกิจกรรมใหม่');
+      const canEdit = state.user.system_role === 'SYS_ADMIN' ||
+        ['GROUP_ADMIN', 'EDITOR'].includes(state.myGroupRole) ||
+        (!isEdit && state.myGroupRole !== 'VIEWER') ||
+        (isEdit && ev.creator_id === state.user.user_id && state.myGroupRole !== 'VIEWER');
+
+      document.getElementById('modalTitle').textContent = isEdit ? 'รายละเอียดกิจกรรม' : (presetParentId ? 'เพิ่มกิจกรรมย่อย' : 'สร้างกิจกรรมใหม่');
       document.getElementById('evId').value = ev?.event_id || '';
       document.getElementById('evTitle').value = ev?.title || '';
       document.getElementById('evStart').value = ev ? toLocalInput(ev.start_time) : (defaultStart ? `${defaultStart.slice(0, 10)}T09:00` : '');
       document.getElementById('evEnd').value = ev ? toLocalInput(ev.end_time) : (defaultStart ? `${defaultStart.slice(0, 10)}T11:00` : '');
-      document.getElementById('evVisibility').value = ev?.visibility || 'PUBLIC';
+      document.getElementById('evVisibility').value = ev?.visibility || state.user.default_privacy || 'PUBLIC';
 
-      // Populate Parent Event Dropdown
       const parentSel = document.getElementById('evParent');
       const mainEvents = state.events.filter(e => !e.parent_event_id && e.event_id !== ev?.event_id);
       parentSel.innerHTML = '<option value="">-- เป็นกิจกรรมหลัก --</option>' +
         mainEvents.map(m => `<option value="${m.event_id}">${m.title}</option>`).join('');
       parentSel.value = ev?.parent_event_id || presetParentId || '';
 
-      // Buttons visibility
-      document.getElementById('btnDeleteEv').classList.toggle('hidden', !(isEdit && ev.creator_id === state.user.user_id));
-      document.getElementById('btnAddSubEv').classList.toggle('hidden', !(isEdit && !ev.parent_event_id));
+      document.getElementById('btnSaveEv').classList.toggle('hidden', !canEdit);
+      document.getElementById('btnDeleteEv').classList.toggle('hidden', !(isEdit && canEdit));
+      document.getElementById('btnAddSubEv').classList.toggle('hidden', !(isEdit && !ev.parent_event_id && state.myGroupRole !== 'VIEWER'));
 
-      // Render Tasks & Expenses
       const tasks = ev ? JSON.parse(ev.participants_json || '[]') : [{ uid: state.user.user_id, status: 'GOING', task: '' }];
       document.getElementById('tasksList').innerHTML = '';
       tasks.forEach(t => addTaskRow(t));
@@ -570,7 +820,7 @@
           <option value="LATE" ${data.status === 'LATE' ? 'selected' : ''}>ตามไป</option>
           <option value="NO" ${data.status === 'NO' ? 'selected' : ''}>ไม่ไป</option>
         </select>
-        <input type="text" value="${data.task || ''}" placeholder="หน้าที่รับผิดชอบ..." class="t-note flex-1 border rounded px-2 py-1 text-xs">
+        <input type="text" value="${data.task || ''}" placeholder="หน้าที่..." class="t-note flex-1 border rounded px-2 py-1 text-xs">
         <button type="button" onclick="this.parentElement.remove()" class="text-slate-400 hover:text-red-500 px-1">&times;</button>
       `;
       document.getElementById('tasksList').appendChild(div);
@@ -595,7 +845,7 @@
       rows.forEach(r => total += Number(r.querySelector('.e-amt').value || 0));
       const perPerson = state.members.length ? (total / state.members.length).toFixed(2) : 0;
       document.getElementById('expenseSummary').textContent = total > 0
-        ? `รวมทั้งหมด ${total.toLocaleString()} บาท (เฉลี่ยคนละ ${Number(perPerson).toLocaleString()} บาท)`
+        ? `รวม ${total.toLocaleString()} บาท (เฉลี่ยคนละ ${Number(perPerson).toLocaleString()} บาท)`
         : 'ยังไม่มีรายการค่าใช้จ่าย';
     }
 
@@ -617,7 +867,6 @@
         event_id: document.getElementById('evId').value || '',
         parent_event_id: document.getElementById('evParent').value,
         group_id: visibility === 'PRIVATE' ? '' : state.activeGroupId,
-        creator_id: state.user.user_id,
         title: document.getElementById('evTitle').value,
         start_time: new Date(document.getElementById('evStart').value).toISOString(),
         end_time: new Date(document.getElementById('evEnd').value).toISOString(),
@@ -626,9 +875,9 @@
         expenses_json: JSON.stringify(expenses)
       };
 
-      closeModal('eventModal');
       try {
-        await callApi('SAVE_EVENT', { eventData });
+        await callApi('SAVE_EVENT', { eventData, userId: state.user.user_id });
+        closeModal('eventModal');
         await loadDashboardData();
       } catch (err) {
         alert(err.message);
@@ -637,19 +886,16 @@
 
     async function handleDeleteEvent() {
       const eventId = document.getElementById('evId').value;
-      if (!eventId || !confirm('ยืนยันการลบกิจกรรมนี้ (รวมถึงกิจกรรมย่อยข้างใน)?')) return;
-      closeModal('eventModal');
+      if (!eventId || !confirm('ยืนยันการลบกิจกรรมนี้?')) return;
       try {
         await callApi('DELETE_EVENT', { eventId, userId: state.user.user_id });
+        closeModal('eventModal');
         await loadDashboardData();
       } catch (err) {
         alert(err.message);
       }
     }
 
-    // ==========================================
-    // POLLS & GROUPS
-    // ==========================================
     function renderPolls() {
       const container = document.getElementById('pollsContainer');
       if (!state.polls.length) {
@@ -693,9 +939,13 @@
       const options = [{ slot: s1, votes: [state.user.user_id] }];
       if (s2) options.push({ slot: s2, votes: [] });
 
-      closeModal('pollModal');
-      await callApi('CREATE_POLL', { pollData: { group_id: state.activeGroupId, title, options } });
-      await loadDashboardData();
+      try {
+        await callApi('CREATE_POLL', { pollData: { group_id: state.activeGroupId, title, options }, userId: state.user.user_id });
+        closeModal('pollModal');
+        await loadDashboardData();
+      } catch (err) {
+        alert(err.message);
+      }
     }
 
     function openGroupModal() { document.getElementById('groupModal').classList.remove('hidden'); }
